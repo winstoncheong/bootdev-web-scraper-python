@@ -11,5 +11,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "basedpyright>=1.40.2",
     "ruff>=0.17.7",
+    "ty>=1.4.0",
 ]

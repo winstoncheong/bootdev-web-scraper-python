@@ -46,7 +46,14 @@ to `report.json`: a JSON array of page objects (`url`, `heading`,
 ```sh
 uv run -m unittest          # all tests
 uv run -m unittest -v       # verbose, one line per test
+uv run ruff check .         # lint
+uv run ruff format .        # format
+uv run ty check             # type check (Astral ty)
+uv run basedpyright         # type check (basedpyright)
 ```
+
+Ruff, ty, and basedpyright are dev dependencies and all pass clean
+(0 errors, 0 warnings) on this codebase.
 
 ## Course outline
 

@@ -1,6 +1,7 @@
 import unittest
 
 from crawl import (
+    PageData,
     extract_page_data,
     get_first_paragraph_from_html,
     get_heading_from_html,
@@ -166,7 +167,7 @@ class TestCrawl(unittest.TestCase):
             <img src="/image1.jpg" alt="Image 1">
         </body></html>"""
         actual = extract_page_data(input_body, input_url)
-        expected = {
+        expected: PageData = {
             "url": "https://crawler-test.com",
             "heading": "Test Title",
             "first_paragraph": "This is the first paragraph.",
@@ -181,7 +182,7 @@ class TestCrawl(unittest.TestCase):
             "<html><body><h2>Sub Title</h2><p>Only paragraph.</p></body></html>"
         )
         actual = extract_page_data(input_body, input_url)
-        expected = {
+        expected: PageData = {
             "url": "https://crawler-test.com/page",
             "heading": "Sub Title",
             "first_paragraph": "Only paragraph.",
@@ -194,7 +195,7 @@ class TestCrawl(unittest.TestCase):
         input_url = "https://crawler-test.com/blank"
         input_body = "<html><body></body></html>"
         actual = extract_page_data(input_body, input_url)
-        expected = {
+        expected: PageData = {
             "url": "https://crawler-test.com/blank",
             "heading": "",
             "first_paragraph": "",
@@ -219,4 +220,4 @@ class TestCrawl(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()

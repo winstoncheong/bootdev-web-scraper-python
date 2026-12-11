@@ -2,11 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 
+from crawl import PageData
 from json_report import write_json_report
 
 
-def _page(url, heading):
+def _page(url: str, heading: str) -> PageData:
     return {
         "url": url,
         "heading": heading,
@@ -25,7 +27,10 @@ class TestWriteJsonReport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             filename = str(Path(tmp) / "report.json")
             write_json_report(page_data, filename)
-            written = json.loads(Path(filename).read_text(encoding="utf-8"))
+            written = cast(
+                list[PageData],
+                json.loads(Path(filename).read_text(encoding="utf-8")),
+            )
         self.assertEqual(
             [p["url"] for p in written],
             ["https://a.com/", "https://b.com/"],
@@ -34,4 +39,4 @@ class TestWriteJsonReport(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()

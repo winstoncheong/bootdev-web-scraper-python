@@ -5,7 +5,7 @@ from crawl import crawl_site_async
 from json_report import write_json_report
 
 
-def main():
+def main() -> None:
     args = sys.argv[1:]
     if len(args) < 1:
         print("no website provided")

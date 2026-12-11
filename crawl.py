@@ -1,5 +1,6 @@
 import asyncio
-from typing import TypedDict
+from types import TracebackType
+from typing import Self, TypedDict
 from urllib.parse import urljoin, urlsplit
 
 import aiohttp
@@ -10,7 +11,7 @@ class FetchError(Exception):
     """Raised when fetching a page fails (bad status or non-HTML content)."""
 
 
-def normalize_url(url):
+def normalize_url(url: str) -> str:
     split_result = urlsplit(url)
     host = split_result.netloc.lower()
     path = split_result.path.rstrip("/")
@@ -25,22 +26,26 @@ def get_heading_from_html(html: str) -> str:
     return heading.get_text(strip=True) if isinstance(heading, Tag) else ""
 
 
-def get_urls_from_html(html, base_url):
+def get_urls_from_html(html: str, base_url: str) -> list[str]:
     soup = BeautifulSoup(html, "html.parser")
-    urls = []
+    urls: list[str] = []
     for anchor in soup.find_all("a"):
+        if not isinstance(anchor, Tag):
+            continue
         href = anchor.get("href")
-        if href:
+        if isinstance(href, str) and href:
             urls.append(urljoin(base_url, href))
     return urls
 
 
-def get_images_from_html(html, base_url):
+def get_images_from_html(html: str, base_url: str) -> list[str]:
     soup = BeautifulSoup(html, "html.parser")
-    urls = []
+    urls: list[str] = []
     for img in soup.find_all("img"):
+        if not isinstance(img, Tag):
+            continue
         src = img.get("src")
-        if src:
+        if isinstance(src, str) and src:
             urls.append(urljoin(base_url, src))
     return urls
 
@@ -66,34 +71,42 @@ def extract_page_data(html: str, page_url: str) -> PageData:
 def get_first_paragraph_from_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     main = soup.find("main")
-    paragraph = main.find("p") if main is not None else None
+    paragraph = main.find("p") if isinstance(main, Tag) else None
     if paragraph is None:
         paragraph = soup.find("p")
     return paragraph.get_text(strip=True) if isinstance(paragraph, Tag) else ""
 
 
 class AsyncCrawler:
-    def __init__(self, base_url, max_concurrency=5, max_pages=100):
-        self.base_url = base_url
-        self.base_domain = urlsplit(base_url).netloc.lower()
-        self.page_data = {}
-        self.visited = set()
-        self.lock = asyncio.Lock()
-        self.max_concurrency = max_concurrency
-        self.semaphore = asyncio.Semaphore(max_concurrency)
-        self.session = None
-        self.max_pages = max_pages
-        self.should_stop = False
-        self.all_tasks = set()
+    def __init__(
+        self, base_url: str, max_concurrency: int = 5, max_pages: int = 100
+    ) -> None:
+        self.base_url: str = base_url
+        self.base_domain: str = urlsplit(base_url).netloc.lower()
+        self.page_data: dict[str, PageData] = {}
+        self.visited: set[str] = set()
+        self.lock: asyncio.Lock = asyncio.Lock()
+        self.max_concurrency: int = max_concurrency
+        self.semaphore: asyncio.Semaphore = asyncio.Semaphore(max_concurrency)
+        self.session: aiohttp.ClientSession | None = None
+        self.max_pages: int = max_pages
+        self.should_stop: bool = False
+        self.all_tasks: set[asyncio.Task[None]] = set()
 
-    async def __aenter__(self):
+    async def __aenter__(self) -> Self:
         self.session = aiohttp.ClientSession()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        await self.session.close()
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        if self.session is not None:
+            await self.session.close()
 
-    async def add_page_visit(self, normalized_url):
+    async def add_page_visit(self, normalized_url: str) -> bool:
         async with self.lock:
             if self.should_stop:
                 return False
@@ -106,7 +119,9 @@ class AsyncCrawler:
             self.visited.add(normalized_url)
             return True
 
-    async def get_html(self, url):
+    async def get_html(self, url: str) -> str:
+        if self.session is None:
+            raise FetchError("aiohttp session is not open")
         headers = {"User-Agent": "BootCrawler/1.0"}
         async with self.session.get(url, headers=headers) as response:
             if response.status >= 400:
@@ -118,7 +133,7 @@ class AsyncCrawler:
                 )
             return await response.text()
 
-    async def crawl_page(self, current_url):
+    async def crawl_page(self, current_url: str) -> None:
         if self.should_stop:
             return
         if urlsplit(current_url).netloc.lower() != self.base_domain:
@@ -139,26 +154,28 @@ class AsyncCrawler:
         async with self.lock:
             self.page_data[normalized_url] = data
 
-        tasks = []
+        tasks: list[asyncio.Task[None]] = []
         for next_url in data["outgoing_links"]:
             task = asyncio.create_task(self.crawl_page(next_url))
             self.all_tasks.add(task)
             tasks.append(task)
         try:
             if tasks:
-                await asyncio.gather(*tasks)
+                _ = await asyncio.gather(*tasks)
         finally:
             for task in tasks:
                 self.all_tasks.discard(task)
 
-    async def crawl(self):
+    async def crawl(self) -> dict[str, PageData]:
         await self.crawl_page(self.base_url)
         while self.all_tasks:
-            await asyncio.gather(*self.all_tasks, return_exceptions=True)
+            _ = await asyncio.gather(*self.all_tasks, return_exceptions=True)
         return self.page_data
 
 
-async def crawl_site_async(base_url, max_concurrency=5, max_pages=100):
+async def crawl_site_async(
+    base_url: str, max_concurrency: int = 5, max_pages: int = 100
+) -> dict[str, PageData]:
     async with AsyncCrawler(
         base_url, max_concurrency=max_concurrency, max_pages=max_pages
     ) as crawler:
